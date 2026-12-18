@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K-Speak | Korean Study & Pronunciation Studio for English Speakers</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            kr: ['"Noto Sans KR"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b',
+            },
+            coral: {
+              500: '#f43f5e',
+              600: '#e11d48',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .hangul-text {
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    .pulse-ring {
+      animation: pulse-ring 1.5s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(244, 63, 94, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+    }
+    .scrollbar-hide::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-hide {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-kr font-black text-xl shadow-sm">
+          한
+        </div>
+        <div>
+          <h1 class="font-extrabold text-lg tracking-tight text-slate-900 leading-none">K-Speak</h1>
+          <p class="text-xs text-slate-500 font-medium mt-0.5">Korean Study & Shadowing for English Speakers</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Romanization Toggle -->
+        <button id="toggleRomanBtn" onclick="toggleRomanization()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-1.5" title="Toggle English phonetic spelling">
+          <span class="w-2 h-2 rounded-full bg-emerald-500" id="romanDot"></span>
+          <span>Romanization: <strong id="romanStatusText">ON</strong></span>
+        </button>
+
+        <!-- Hangul Chart Modal Trigger -->
+        <button onclick="openHangulModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 border border-brand-200 transition flex items-center gap-1.5">
+          <span>🇰🇷 Hangul Chart</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero / Study Mode Switcher & Progress -->
+  <section class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Mode Tabs -->
+        <div class="inline-flex p-1 bg-slate-100 rounded-xl self-start">
+          <button id="tabBrowse" onclick="switchMode('browse')" class="px-4 py-2 rounded-lg text-sm font-bold bg-white text-brand-700 shadow-sm transition">
+            📚 Word & Sentence Cards
+          </button>
+          <button id="tabShadow" onclick="switchMode('shadow')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            🎙️ Listen & Repeat Studio
+          </button>
+        </div>
+
+        <!-- Progress & Filter Stats -->
+        <div class="flex items-center gap-4 text-sm">
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+            <span class="text-slate-500 font-medium">Mastered:</span>
+            <span id="masteredCount" class="font-extrabold text-brand-600">0 / 36</span>
+          </div>
+          <div class="hidden sm:flex items-center gap-2 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 text-amber-800 text-xs font-semibold">
+            <span>💡 Tip: Click any Korean phrase to hear native pronunciation</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Pills & Search -->
+      <div class="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="categoryBar" class="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="relative w-full sm:w-64 shrink-0">
+          <input
+            type="text"
+            id="searchInput"
+            oninput="handleSearch(this.value)"
+            placeholder="Search English or Korean..."
+            class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+          />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+
+    <!-- MODE 1: BROWSE & READ CARDS -->
+    <div id="browseView">
+      <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Cards injected via JS -->
+      </div>
+      <div id="emptyState" class="hidden text-center py-16">
+        <p class="text-4xl mb-3">🔍</p>
+        <h3 class="text-lg font-bold text-slate-800">No matching Korean phrases found</h3>
+        <p class="text-sm text-slate-500 mt-1">Try switching categories or clearing your search filter.</p>
+      </div>
+    </div>
+
+    <!-- MODE 2: LISTEN & REPEAT SHADOWING STUDIO -->
+    <div id="shadowView" class="hidden max-w-3xl mx-auto">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Top Bar inside Studio -->
+        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span id="studioCategoryBadge" class="px-2.5 py-1 rounded-md text-xs font-bold bg-brand-100 text-brand-700">Greetings</span>
+            <span id="studioTypeBadge" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-200 text-slate-700">Sentence</span>
+          </div>
+          <div class="text-sm font-bold text-slate-500">
+            Card <span id="studioIndex" class="text-slate-900">1</span> of <span id="studioTotal">36</span>
+          </div>
+        </div>
+
+        <!-- Studio Card Body -->
+        <div class="p-6 sm:p-10 text-center">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Read & Listen Carefully</p>
+
+          <!-- Main Korean Display -->
+          <h2 id="studioKorean" class="hangul-text text-4xl sm:text-5xl font-black text-slate-900 tracking-tight leading-snug mb-3">
+            안녕하세요
+          </h2>
+
+          <!-- Syllable Breakdown -->
+          <div id="studioSyllables" class="flex flex-wrap items-center justify-center gap-1.5 mb-4">
+            <!-- Syllable tiles injected by JS -->
+          </div>
+
+          <!-- Romanization -->
+          <p id="studioRoman" class="text-lg sm:text-xl font-semibold text-brand-600 mb-2">
+            An-nyeong-ha-se-yo
+          </p>
+
+          <!-- English Meaning -->
+          <p id="studioEnglish" class="text-xl sm:text-2xl font-bold text-slate-800 mb-4">
+            Hello / Good day (Polite)
+          </p>
+
+          <!-- Cultural / Grammar Note -->
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 max-w-xl mx-auto text-left mb-8">
+            <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">📘 English Speaker Note</p>
+            <p id="studioNote" class="text-sm text-slate-700 leading-relaxed">
+              Standard polite greeting used at any time of day. Literally asks "Are you at peace?"
+            </p>
+          </div>
+
+          <!-- Audio Playback Controls -->
+          <div class="flex flex-wrap items-center justify-center gap-3 mb-8">
+            <button onclick="speakCurrentStudio(1.0)" class="px-5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition flex items-center gap-2">
+              <span>🔊 Listen (Normal)</span>
+            </button>
+            <button onclick="speakCurrentStudio(0.65)" class="px-5 py-3 rounded-2xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-bold text-sm transition flex items-center gap-2">
+              <span>🐢 Listen Slowly (0.65x)</span>
+            </button>
+          </div>
+
+          <!-- Speech Recognition / Repeat Practice Box -->
+          <div class="border-t border-slate-100 pt-7">
+            <p class="text-sm font-bold text-slate-700 mb-3">Now it's your turn — Say it out loud in Korean!</p>
+            <div class="flex flex-col items-center">
+              <button id="micBtn" onclick="startSpeechCheck()" class="w-16 h-16 rounded-full bg-coral-500 hover:bg-coral-600 text-white flex items-center justify-center shadow-md transition">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                </svg>
+              </button>
+              <span id="micStatus" class="text-xs font-semibold text-slate-500 mt-2.5">Tap microphone & speak Korean</span>
+
+              <!-- Speech Result Feedback -->
+              <div id="speechResultBox" class="hidden mt-4 w-full max-w-md rounded-2xl p-4 border text-left">
+                <div class="flex items-center justify-between mb-1">
+                  <span id="speechScoreBadge" class="text-xs font-extrabold uppercase px-2 py-0.5 rounded">Match</span>
+                  <span class="text-xs text-slate-500">Heard: <strong id="speechHeardText" class="hangul-text text-slate-800"></strong></span>
+                </div>
+                <p id="speechFeedbackMsg" class="text-sm font-medium mt-1"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Studio Navigation Footer -->
+        <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-between">
+          <button onclick="prevStudioCard()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-sm transition">
+            ← Previous
+          </button>
+
+          <button id="studioMasterBtn" onclick="toggleCurrentMastered()" class="px-4 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-sm transition">
+            ✓ Mark as Mastered
+          </button>
+
+          <button onclick="nextStudioCard()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition">
+            Next →
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Hangul Quick Reference Modal -->
+  <div id="hangulModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">Hangul (한글) Sound Guide</h3>
+          <p class="text-xs text-slate-500">Click any Korean character to hear how it sounds</p>
+        </div>
+        <button onclick="closeHangulModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600">✕</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-6">
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-brand-600 mb-3">Basic Consonants (자음)</h4>
+          <div id="consonantsGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5"></div>
+        </div>
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-coral-600 mb-3">Basic Vowels (모음)</h4>
+          <div id="vowelsGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    Notification
+  </div>
+
+  <script>
+    // Curated Korean Curriculum for English Speakers
+    const KOREAN_DATA = [
+      // 1. Greetings & Basics
+      { id: 1, category: "Greetings & Basics", type: "Sentence", kr: "안녕하세요", roman: "An-nyeong-ha-se-yo", en: "Hello / Good day", note: "Universal polite greeting used with strangers, elders, and colleagues at any hour." },
+      { id: 2, category: "Greetings & Basics", type: "Sentence", kr: "감사합니다", roman: "Gam-sa-ham-ni-da", en: "Thank you (Formal)", note: "Notice the 'ㅂ' before 'ㄴ' sounds like an 'm' (ham-ni-da, not hab-ni-da)." },
+      { id: 3, category: "Greetings & Basics", type: "Word", kr: "고마워요", roman: "Go-ma-wo-yo", en: "Thanks (Polite casual)", note: "Warmer and slightly softer than 감사합니다; great for friends, peers, or friendly service." },
+      { id: 4, category: "Greetings & Basics", type: "Sentence", kr: "죄송합니다", roman: "Joe-song-ham-ni-da", en: "I am sorry", note: "Use when apologizing sincerely or bumping into someone in public." },
+      { id: 5, category: "Greetings & Basics", type: "Sentence", kr: "잠시만요", roman: "Jam-si-man-yo", en: "Excuse me / Just a moment", note: "Handy in crowds when passing through or asking someone to wait a second." },
+      { id: 6, category: "Greetings & Basics", type: "Word", kr: "네 / 아니요", roman: "Ne / A-ni-yo", en: "Yes / No", note: "'네' (Ne) also means 'I see / Go ahead' when listening to someone speak." },
+
+      // 2. Daily Conversation
+      { id: 7, category: "Daily Conversation", type: "Sentence", kr: "반갑습니다", roman: "Ban-gap-seum-ni-da", en: "Nice to meet you", note: "Often paired right after 안녕하세요 when meeting someone for the first time." },
+      { id: 8, category: "Daily Conversation", type: "Sentence", kr: "저는 미국에서 왔어요", roman: "Jeo-neun Mi-guk-e-seo wa-sseo-yo", en: "I am from the United States", note: "미국 (Mi-guk) means America/USA. -에서 왔어요 means 'came from'." },
+      { id: 9, category: "Daily Conversation", type: "Sentence", kr: "한국어 조금 할 수 있어요", roman: "Han-guk-eo jo-geum hal su i-sseo-yo", en: "I can speak a little Korean", note: "조금 (jo-geum) = a little. Locals appreciate hearing this effort!" },
+      { id: 10, category: "Daily Conversation", type: "Sentence", kr: "천천히 말해 주세요", roman: "Cheon-cheon-hi mal-hae ju-se-yo", en: "Please speak slowly", note: "천천히 = slowly. -주세요 (-ju-se-yo) turns any action into a polite 'please do X'." },
+      { id: 11, category: "Daily Conversation", type: "Sentence", kr: "다시 한 번 말해 주세요", roman: "Da-si han beon mal-hae ju-se-yo", en: "Please say that one more time", note: "다시 = again, 한 번 = one time." },
+      { id: 12, category: "Daily Conversation", type: "Sentence", kr: "괜찮아요", roman: "Gwaen-cha-na-yo", en: "It's okay / No thank you", note: "Works both to reassure someone ('I'm fine') and politely decline an offer." },
+
+      // 3. Food & Cafes
+      { id: 13, category: "Food & Cafes", type: "Sentence", kr: "이거 주세요", roman: "I-geo ju-se-yo", en: "Please give me this one", note: "Point at a menu photo and say 이거 주세요 — the ultimate survival phrase." },
+      { id: 14, category: "Food & Cafes", type: "Sentence", kr: "아이스 아메리카노 한 잔 주세요", roman: "A-i-seu A-me-ri-ka-no han jan ju-se-yo", en: "One iced Americano, please", note: "잔 (jan) is the counter word for cups/glasses." },
+      { id: 15, category: "Food & Cafes", type: "Sentence", kr: "물 좀 주세요", roman: "Mul jom ju-se-yo", en: "Please give me some water", note: "좀 (jom) softens requests, similar to 'could I get some...' in English." },
+      { id: 16, category: "Food & Cafes", type: "Sentence", kr: "정말 맛있어요!", roman: "Jeong-mal ma-si-sseo-yo!", en: "It's really delicious!", note: "Spelled 맛있어요, pronounced 'ma-si-sseo-yo' because ㅅ carries over to the next syllable." },
+      { id: 17, category: "Food & Cafes", type: "Sentence", kr: "안 맵게 해 주세요", roman: "An maep-ge hae ju-se-yo", en: "Please make it not spicy", note: "안 (an) negates verbs/adjectives. Super useful at Korean restaurants." },
+      { id: 18, category: "Food & Cafes", type: "Sentence", kr: "계산해 주세요", roman: "Gye-san-hae ju-se-yo", en: "Check / Bill, please", note: "In Korea, you usually pay at the counter near the exit on your way out." },
+
+      // 4. Travel & Directions
+      { id: 19, category: "Travel & Directions", type: "Sentence", kr: "화장실이 어디예요?", roman: "Hwa-jang-sil-i eo-di-ye-yo?", en: "Where is the restroom?", note: "어디예요? (eo-di-ye-yo?) means 'Where is [noun]?'." },
+      { id: 20, category: "Travel & Directions", type: "Sentence", kr: "지하철역이 어디에 있어요?", roman: "Ji-ha-cheol-yeok-i eo-di-e i-sseo-yo?", en: "Where is the subway station?", note: "지하철 (ji-ha-cheol) = subway, 역 (yeok) = station." },
+      { id: 21, category: "Travel & Directions", type: "Sentence", kr: "여기에서 내려 주세요", roman: "Yeo-gi-e-seo nae-ryeo ju-se-yo", en: "Please drop me off here", note: "Essential phrase when riding a taxi in Seoul or Busan." },
+      { id: 22, category: "Travel & Directions", type: "Word", kr: "오른쪽 / 왼쪽", roman: "O-reun-jjok / Oen-jjok", en: "Right side / Left side", note: "쪽 (jjok) means 'direction' or 'side'. 직진 (jik-jin) means 'straight ahead'." },
+      { id: 23, category: "Travel & Directions", type: "Sentence", kr: "사진 좀 찍어 주실 수 있어요?", roman: "Sa-jin jom jji-geo ju-sil su i-sseo-yo?", en: "Could you take a photo for me?", note: "사진 (sa-jin) = photo. Very polite request form (-주실 수 있어요?)." },
+      { id: 24, category: "Travel & Directions", type: "Sentence", kr: "도와주세요", roman: "Do-wa-ju-se-yo", en: "Please help me", note: "Use anytime you are lost or need assistance." },
+
+      // 5. Shopping & Money
+      { id: 25, category: "Shopping & Money", type: "Sentence", kr: "이거 얼마예요?", roman: "I-geo eol-ma-ye-yo?", en: "How much is this?", note: "얼마 (eol-ma) = how much. Point at an item and ask." },
+      { id: 26, category: "Shopping & Money", type: "Sentence", kr: "카드 돼요?", roman: "Ka-deu dwae-yo?", en: "Do you accept credit cards?", note: "돼요? (dwae-yo?) literally asks 'Does it work / Is it okay?'." },
+      { id: 27, category: "Shopping & Money", type: "Sentence", kr: "봉투 필요 없어요", roman: "Bong-tu pil-yo eop-sseo-yo", en: "I don't need a bag", note: "Cashiers at convenience stores often ask '봉투 필요하세요?' (Need a bag?)." },
+      { id: 28, category: "Shopping & Money", type: "Sentence", kr: "영수증 주세요", roman: "Yeong-su-jeung ju-se-yo", en: "Please give me a receipt", note: "영수증 (yeong-su-jeung) = receipt." },
+      { id: 29, category: "Shopping & Money", type: "Word", kr: "비싸요 / 싸요", roman: "Bi-ssa-yo / Ssa-yo", en: "It's expensive / It's cheap", note: "Double ㅆ (ss) is pronounced with a crisp, tense 's' sound." },
+      { id: 30, category: "Shopping & Money", type: "Sentence", kr: "그냥 구경하고 있어요", roman: "Geu-nyang gu-gyeong-ha-go i-sseo-yo", en: "I'm just browsing / looking around", note: "Helpful when shop staff greet you and ask if you're looking for anything specific." },
+
+      // 6. Essential Verbs & Adjectives
+      { id: 31, category: "Essential Verbs", type: "Word", kr: "가다 / 오다", roman: "Ga-da / O-da", en: "To go / To come", note: "Dictionary forms end in -다 (-da). Polite present tense: 가요 (ga-yo) / 와요 (wa-yo)." },
+      { id: 32, category: "Essential Verbs", type: "Word", kr: "먹다 / 마시다", roman: "Meok-da / Ma-si-da", en: "To eat / To drink", note: "Polite present tense: 먹어요 (meo-geo-yo) / 마셔요 (ma-syeo-yo)." },
+      { id: 33, category: "Essential Verbs", type: "Word", kr: "보다 / 듣다", roman: "Bo-da / Deut-da", en: "To see, watch / To listen", note: "Polite present tense: 봐요 (bwa-yo) / 들어요 (deu-reo-yo)." },
+      { id: 34, category: "Essential Verbs", type: "Word", kr: "좋아요 / 싫어요", roman: "Jo-a-yo / Si-reo-yo", en: "I like it (Good) / I don't like it", note: "The silent 'ㅎ' before a vowel drops out in pronunciation: 좋아요 → 'jo-a-yo'." },
+      { id: 35, category: "Essential Verbs", type: "Word", kr: "알겠어요 / 모르겠어요", roman: "Al-ge-sseo-yo / Mo-reu-ge-sseo-yo", en: "I understand / I don't know", note: "알겠어요 literally means 'I got it / Understood'." },
+      { id: 36, category: "Essential Verbs", type: "Word", kr: "바빠요 / 피곤해요", roman: "Ba-ppa-yo / Pi-gon-hae-yo", en: "I'm busy / I'm tired", note: "Common everyday status words when chatting with Korean friends." }
+    ];
+
+    const HANGUL_CONSONANTS = [
+      { char: "ㄱ", name: "g / k", sample: "가" },
+      { char: "ㄴ", name: "n", sample: "나" },
+      { char: "ㄷ", name: "d / t", sample: "다" },
+      { char: "ㄹ", name: "r / l", sample: "라" },
+      { char: "ㅁ", name: "m", sample: "마" },
+      { char: "ㅂ", name: "b / p", sample: "바" },
+      { char: "ㅅ", name: "s", sample: "사" },
+      { char: "ㅇ", name: "silent / ng", sample: "아" },
+      { char: "ㅈ", name: "j", sample: "자" },
+      { char: "ㅊ", name: "ch", sample: "차" },
+      { char: "ㅋ", name: "k (aspirated)", sample: "카" },
+      { char: "ㅌ", name: "t (aspirated)", sample: "타" },
+      { char: "ㅍ", name: "p (aspirated)", sample: "파" },
+      { char: "ㅎ", name: "h", sample: "하" }
+    ];
+
+    const HANGUL_VOWELS = [
+      { char: "ㅏ", name: "a (father)", sample: "아" },
+      { char: "ㅑ", name: "ya (yard)", sample: "야" },
+      { char: "ㅓ", name: "eo (uh)", sample: "어" },
+      { char: "ㅕ", name: "yeo (young)", sample: "여" },
+      { char: "ㅗ", name: "o (go)", sample: "오" },
+      { char: "ㅛ", name: "yo (yo-yo)", sample: "요" },
+      { char: "ㅜ", name: "u (moon)", sample: "우" },
+      { char: "ㅠ", name: "yu (you)", sample: "유" },
+      { char: "ㅡ", name: "eu (brook)", sample: "으" },
+      { char: "ㅣ", name: "i (see)", sample: "이" }
+    ];
+
+    // App State
+    let currentCategory = "All";
+    let searchQuery = "";
+    let showRomanization = true;
+    let currentMode = "browse"; // 'browse' | 'shadow'
+    let studioIndex = 0;
+    let masteredIds = new Set(JSON.parse(localStorage.getItem("kspeak_mastered") || "[]"));
+    let bookmarkedIds = new Set(JSON.parse(localStorage.getItem("kspeak_bookmarks") || "[]"));
+
+    // Initialize
+    function init() {
+      renderCategories();
+      renderCards();
+      renderHangulChart();
+      updateMasteredUI();
+      updateStudioCard();
+    }
+
+    function getFilteredData() {
+      return KOREAN_DATA.filter(item => {
+        const matchesCat =
+          currentCategory === "All" ? true :
+          currentCategory === "Saved Review" ? bookmarkedIds.has(item.id) :
+          item.category === currentCategory;
+
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch = !q ||
+          item.kr.toLowerCase().includes(q) ||
+          item.roman.toLowerCase().includes(q) ||
+          item.en.toLowerCase().includes(q) ||
+          item.note.toLowerCase().includes(q);
+
+        return matchesCat && matchesSearch;
+      });
+    }
+
+    function renderCategories() {
+      const categories = ["All", "Saved Review", ...new Set(KOREAN_DATA.map(d => d.category))];
+      const bar = document.getElementById("categoryBar");
+      bar.innerHTML = categories.map(cat => {
+        const active = cat === currentCategory;
+        const label = cat === "Saved Review" ? `⭐ Saved (${bookmarkedIds.size})` : cat;
+        return `
+          <button
+            onclick="selectCategory('${cat}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              active
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">
+            ${label}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectCategory(cat) {
+      currentCategory = cat;
+      studioIndex = 0;
+      renderCategories();
+      renderCards();
+      updateStudioCard();
+    }
+
+    function handleSearch(val) {
+      searchQuery = val;
+      studioIndex = 0;
+      renderCards();
+      updateStudioCard();
+    }
+
+    function toggleRomanization() {
+      showRomanization = !showRomanization;
+      document.getElementById("romanStatusText").textContent = showRomanization ? "ON" : "OFF";
+      const dot = document.getElementById("romanDot");
+      dot.className = showRomanization ? "w-2 h-2 rounded-full bg-emerald-500" : "w-2 h-2 rounded-full bg-slate-400";
+      renderCards();
+      updateStudioCard();
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const browseBtn = document.getElementById("tabBrowse");
+      const shadowBtn = document.getElementById("tabShadow");
+      const browseView = document.getElementById("browseView");
+      const shadowView = document.getElementById("shadowView");
+
+      if (mode === "browse") {
+        browseBtn.className = "px-4 py-2 rounded-lg text-sm font-bold bg-white text-brand-700 shadow-sm transition";
+        shadowBtn.className = "px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition";
+        browseView.classList.remove("hidden");
+        shadowView.classList.add("hidden");
+      } else {
+        shadowBtn.className = "px-4 py-2 rounded-lg text-sm font-bold bg-white text-brand-700 shadow-sm transition";
+        browseBtn.className = "px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition";
+        shadowView.classList.remove("hidden");
+        browseView.classList.add("hidden");
+        updateStudioCard();
+      }
+    }
+
+    // Speech Synthesis (Korean TTS)
+    function speakKorean(text, rate = 1.0) {
+      if (!("speechSynthesis" in window)) {
+        showToast("Speech audio is not supported in this browser.");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      // Replace slash options like "네 / 아니요" with comma pause
+      const cleanText = text.replace(/\//g, ", ");
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.lang = "ko-KR";
+      utterance.rate = rate;
+
+      const voices = window.speechSynthesis.getVoices();
+      const koVoice = voices.find(v => v.lang.includes("ko"));
+      if (koVoice) utterance.voice = koVoice;
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // Preload voices on Chrome/Safari
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    function renderCards() {
+      const items = getFilteredData();
+      const grid = document.getElementById("cardsGrid");
+      const empty = document.getElementById("emptyState");
+
+      if (items.length === 0) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      grid.innerHTML = items.map((item, idx) => {
+        const isMastered = masteredIds.has(item.id);
+        const isBookmarked = bookmarkedIds.has(item.id);
+        return `
+          <div class="bg-white rounded-2xl border ${isMastered ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200'} p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+            <div>
+              <!-- Card Top Meta -->
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${item.category}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${item.type === 'Word' ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700'}">${item.type}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button onclick="toggleBookmark(${item.id})" class="p-1.5 rounded-lg hover:bg-slate-100 text-sm transition" title="Save to review list">
+                    ${isBookmarked ? '⭐' : '☆'}
+                  </button>
+                  <button onclick="toggleMastered(${item.id})" class="p-1.5 rounded-lg hover:bg-slate-100 text-xs font-bold ${isMastered ? 'text-emerald-600' : 'text-slate-400'}" title="Mark as mastered">
+                    ${isMastered ? '✓ Mastered' : '✓'}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Korean Text (Clickable to Speak) -->
+              <div onclick="speakKorean('${item.kr.replace(/'/g, "\'")}', 1.0)" class="cursor-pointer group">
+                <h3 class="hangul-text text-2xl font-black text-slate-900 group-hover:text-brand-600 transition leading-snug">
+                  ${item.kr}
+                </h3>
+                ${showRomanization ? `<p class="text-sm font-semibold text-brand-600 mt-1">${item.roman}</p>` : ''}
+              </div>
+
+              <!-- English Translation -->
+              <p class="text-base font-bold text-slate-800 mt-2.5">${item.en}</p>
+
+              <!-- Cultural/Grammar Tip -->
+              <p class="text-xs text-slate-500 mt-2 leading-relaxed bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                ${item.note}
+              </p>
+            </div>
+
+            <!-- Action Footer -->
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button onclick="speakKorean('${item.kr.replace(/'/g, "\'")}', 1.0)" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition flex items-center gap-1">
+                  <span>🔊 Listen</span>
+                </button>
+                <button onclick="speakKorean('${item.kr.replace(/'/g, "\'")}', 0.65)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="Slow pronunciation">
+                  🐢 Slow
+                </button>
+              </div>
+              <button onclick="openInStudio(${item.id})" class="text-xs font-bold text-brand-600 hover:text-brand-800 transition">
+                Practice Speaking →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openInStudio(id) {
+      const items = getFilteredData();
+      const idx = items.findIndex(i => i.id === id);
+      if (idx !== -1) studioIndex = idx;
+      switchMode("shadow");
+    }
+
+    // Studio Functions
+    function updateStudioCard() {
+      const items = getFilteredData();
+      const totalEl = document.getElementById("studioTotal");
+      const idxEl = document.getElementById("studioIndex");
+
+      if (items.length === 0) {
+        document.getElementById("studioKorean").textContent = "No cards in filter";
+        document.getElementById("studioSyllables").innerHTML = "";
+        document.getElementById("studioRoman").textContent = "";
+        document.getElementById("studioEnglish").textContent = "Switch category or clear search";
+        document.getElementById("studioNote").textContent = "";
+        totalEl.textContent = "0";
+        idxEl.textContent = "0";
+        return;
+      }
+
+      if (studioIndex >= items.length) studioIndex = 0;
+      const item = items[studioIndex];
+
+      totalEl.textContent = items.length;
+      idxEl.textContent = studioIndex + 1;
+      document.getElementById("studioCategoryBadge").textContent = item.category;
+      document.getElementById("studioTypeBadge").textContent = item.type;
+      document.getElementById("studioKorean").textContent = item.kr;
+
+      // Render interactive syllable blocks so learners can tap individual Hangul blocks
+      const chars = Array.from(item.kr).filter(ch => ch.trim() !== "" && !["/", "?", "!"].includes(ch));
+      document.getElementById("studioSyllables").innerHTML = chars.map(ch => `
+        <button onclick="speakKorean('${ch}', 0.85)" class="hangul-text w-9 h-9 rounded-lg bg-slate-100 hover:bg-brand-100 hover:text-brand-700 border border-slate-200 font-bold text-base text-slate-700 transition" title="Tap syllable to hear sound">
+          ${ch}
+        </button>
+      `).join("");
+
+      const romanEl = document.getElementById("studioRoman");
+      romanEl.textContent = item.roman;
+      romanEl.style.display = showRomanization ? "block" : "none";
+
+      document.getElementById("studioEnglish").textContent = item.en;
+      document.getElementById("studioNote").textContent = item.note;
+
+      // Mastered button state
+      const mBtn = document.getElementById("studioMasterBtn");
+      if (masteredIds.has(item.id)) {
+        mBtn.textContent = "✓ Mastered!";
+        mBtn.className = "px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold text-sm transition";
+      } else {
+        mBtn.textContent = "✓ Mark as Mastered";
+        mBtn.className = "px-4 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-sm transition";
+      }
+
+      // Reset speech result box
+      document.getElementById("speechResultBox").classList.add("hidden");
+      document.getElementById("micStatus").textContent = "Tap microphone & speak Korean";
+    }
+
+    function speakCurrentStudio(rate) {
+      const items = getFilteredData();
+      if (!items.length) return;
+      speakKorean(items[studioIndex].kr, rate);
+    }
+
+    function prevStudioCard() {
+      const items = getFilteredData();
+      if (!items.length) return;
+      studioIndex = (studioIndex - 1 + items.length) % items.length;
+      updateStudioCard();
+    }
+
+    function nextStudioCard() {
+      const items = getFilteredData();
+      if (!items.length) return;
+      studioIndex = (studioIndex + 1) % items.length;
+      updateStudioCard();
+    }
+
+    function toggleCurrentMastered() {
+      const items = getFilteredData();
+      if (!items.length) return;
+      toggleMastered(items[studioIndex].id);
+      updateStudioCard();
+    }
+
+    // Speech Recognition (Pronunciation Check)
+    function startSpeechCheck() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast("Speech recognition requires Chrome, Edge, or Safari.");
+        return;
+      }
+
+      const items = getFilteredData();
+      if (!items.length) return;
+      const targetItem = items[studioIndex];
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = "ko-KR";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      const micBtn = document.getElementById("micBtn");
+      const micStatus = document.getElementById("micStatus");
+
+      micBtn.classList.add("pulse-ring");
+      micStatus.textContent = "Listening... Speak Korean now!";
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        evaluatePronunciation(targetItem.kr, transcript);
+      };
+
+      recognition.onerror = (event) => {
+        micBtn.classList.remove("pulse-ring");
+        micStatus.textContent = "Could not hear clearly. Tap mic to try again.";
+      };
+
+      recognition.onend = () => {
+        micBtn.classList.remove("pulse-ring");
+      };
+
+      recognition.start();
+    }
+
+    function evaluatePronunciation(target, spoken) {
+      const normalize = str => str.replace(/[\s\?\!\.\,\/]/g, "");
+      const cleanTarget = normalize(target);
+      const cleanSpoken = normalize(spoken);
+
+      // Character overlap similarity
+      let matches = 0;
+      for (const ch of cleanSpoken) {
+        if (cleanTarget.includes(ch)) matches++;
+      }
+      const ratio = cleanTarget.length > 0 ? matches / Math.max(cleanTarget.length, cleanSpoken.length) : 0;
+
+      const box = document.getElementById("speechResultBox");
+      const badge = document.getElementById("speechScoreBadge");
+      const heard = document.getElementById("speechHeardText");
+      const msg = document.getElementById("speechFeedbackMsg");
+
+      heard.textContent = spoken;
+      box.classList.remove("hidden");
+
+      if (cleanTarget.includes(cleanSpoken) && cleanSpoken.length >= 2 || ratio >= 0.75) {
+        box.className = "mt-4 w-full max-w-md rounded-2xl p-4 border border-emerald-300 bg-emerald-50 text-left";
+        badge.className = "text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white";
+        badge.textContent = "Great Match!";
+        msg.className = "text-sm font-medium mt-1 text-emerald-900";
+        msg.textContent = "Awesome pronunciation! Your Korean sounded clear and natural.";
+      } else if (ratio >= 0.4) {
+        box.className = "mt-4 w-full max-w-md rounded-2xl p-4 border border-amber-300 bg-amber-50 text-left";
+        badge.className = "text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-amber-500 text-white";
+        badge.textContent = "Close!";
+        msg.className = "text-sm font-medium mt-1 text-amber-900";
+        msg.textContent = "You got part of it! Try listening at 0.65x speed and repeating each syllable.";
+      } else {
+        box.className = "mt-4 w-full max-w-md rounded-2xl p-4 border border-rose-300 bg-rose-50 text-left";
+        badge.className = "text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-rose-600 text-white";
+        badge.textContent = "Try Again";
+        msg.className = "text-sm font-medium mt-1 text-rose-900";
+        msg.textContent = "Not quite a match yet. Listen to the native audio once more and try again!";
+      }
+
+      document.getElementById("micStatus").textContent = "Tap microphone to practice again";
+    }
+
+    // Progress & Bookmarks
+    function toggleMastered(id) {
+      if (masteredIds.has(id)) {
+        masteredIds.delete(id);
+      } else {
+        masteredIds.add(id);
+        showToast("Marked as Mastered! 🎉");
+      }
+      localStorage.setItem("kspeak_mastered", JSON.stringify([...masteredIds]));
+      updateMasteredUI();
+      renderCards();
+    }
+
+    function toggleBookmark(id) {
+      if (bookmarkedIds.has(id)) {
+        bookmarkedIds.delete(id);
+        showToast("Removed from Saved Review");
+      } else {
+        bookmarkedIds.add(id);
+        showToast("Saved to your review list ⭐");
+      }
+      localStorage.setItem("kspeak_bookmarks", JSON.stringify([...bookmarkedIds]));
+      renderCategories();
+      renderCards();
+    }
+
+    function updateMasteredUI() {
+      document.getElementById("masteredCount").textContent = `${masteredIds.size} / ${KOREAN_DATA.length}`;
+    }
+
+    // Hangul Modal
+    function renderHangulChart() {
+      document.getElementById("consonantsGrid").innerHTML = HANGUL_CONSONANTS.map(c => `
+        <button onclick="speakKorean('${c.sample}', 0.85)" class="p-3 rounded-xl border border-slate-200 hover:border-brand-400 hover:bg-brand-50 text-center transition">
+          <div class="hangul-text text-2xl font-black text-slate-900">${c.char}</div>
+          <div class="text-[11px] font-bold text-slate-500 mt-1">${c.name}</div>
+        </button>
+      `).join("");
+
+      document.getElementById("vowelsGrid").innerHTML = HANGUL_VOWELS.map(v => `
+        <button onclick="speakKorean('${v.sample}', 0.85)" class="p-3 rounded-xl border border-slate-200 hover:border-coral-400 hover:bg-rose-50 text-center transition">
+          <div class="hangul-text text-2xl font-black text-slate-900">${v.char}</div>
+          <div class="text-[11px] font-bold text-slate-500 mt-1">${v.name}</div>
+        </button>
+      `).join("");
+    }
+
+    function openHangulModal() {
+      document.getElementById("hangulModal").classList.remove("hidden");
+    }
+
+    function closeHangulModal() {
+      document.getElementById("hangulModal").classList.add("hidden");
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.remove("opacity-0");
+      setTimeout(() => toast.classList.add("opacity-0"), 2400);
+    }
+
+    // Start
+    init();
+  </script>
+</body>
+</html>
